@@ -37,18 +37,6 @@
       "description": "对单词或短语额外查询有道词典，显示音标、基本释义和例句（需要网络）",
       "default": true
     },
-    "youdaoAppKey": {
-      "type": "string",
-      "title": "有道智云 appKey",
-      "description": "可选。填写有道智云（ai.youdao.com）的应用 ID 后，有道引擎改走官方 API；应用密钥以明文保存在设置里，请勿在共享环境使用。留空则使用免费网页接口",
-      "default": ""
-    },
-    "youdaoAppSecret": {
-      "type": "string",
-      "title": "有道智云应用密钥",
-      "description": "有道智云应用的密钥，需与上方 appKey 同时填写；注意：以明文保存在设置里",
-      "default": ""
-    },
     "splitWords": {
       "type": "boolean",
       "title": "自动拆分驼峰 / 下划线标识符",

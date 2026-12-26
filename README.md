@@ -2,7 +2,7 @@
 
 参照 [YiiGuxing/TranslationPlugin](https://github.com/YiiGuxing/TranslationPlugin)（JetBrains 官方商店的翻译插件）做的 OpenIDEA 翻译插件。
 
-包：`suhaoran.translate-0.1.0.oiplugin` ｜ 插件 id：`suhaoran.translate` ｜ API：`^1.21`
+包：`suhaoran.translate-0.1.1.oiplugin` ｜ 插件 id：`suhaoran.translate` ｜ API：`^1.21`
 
 ## 总览
 
@@ -44,7 +44,7 @@
 - **有道词典**：单词/短语额外查询音标、释义、例句（`dict.youdao.com/jsonapi`）
 - **标识符断词**：`getUserById` → `get User By Id`、`user_name` → `user name` 后再翻译
 
-**有道智云官方 API（可选）**：在设置里同时填写 `youdaoAppKey` / `youdaoAppSecret`（[ai.youdao.com](https://ai.youdao.com) 创建应用获取）后，有道引擎改走官方 `openapi.youdao.com/api`（v3 sha256 签名，自动翻译质量与稳定性更好）；留空则继续用免费网页接口。注意：两个值以明文保存在插件设置里。
+**不再支持有道智云凭据模式**：插件设置可能被导出或按项目保存，不适合存 API 密钥。自 0.1.1 起移除了 `youdaoAppKey` / `youdaoAppSecret` 设置、有道智云官方 API 请求和 `net:openapi.youdao.com` 权限；有道引擎固定使用免密钥网页接口。若曾填写旧版凭据，请手动从 OpenIDEA 设置文件（包括项目级 `.openidea/settings.toml`）中删除这两个字段，并轮换已暴露的密钥。
 - **历史记录与收藏**：存在插件 storage 中；历史可搜索跳转、单条删除、清空（两段确认）；收藏独立保存
 - **状态栏**：显示 `Translate · <当前引擎>`，点击打开翻译窗口；切换引擎会立即更新
 - **设置**：默认引擎、目标语言、是否显示词典释义、是否断词、历史条数上限；设置变更后窗口与状态栏即时刷新
@@ -67,7 +67,7 @@
 ## 安装
 
 - 已通过 `openidea-plugin link .` 链接本目录；在 OpenIDEA 里打开 `Settings › Plugins` 后生效（首次需刷新插件列表）
-- 也可以安装打包好的 `suhaoran.translate-0.1.0.oiplugin`
+- 也可以安装打包好的 `suhaoran.translate-0.1.1.oiplugin`
 
 ## 权限
 
@@ -81,18 +81,16 @@
 | `events` | optional | 订阅 `SettingsChanged` 使设置即时生效 |
 | `net:api.mymemory.translated.net` | optional | MyMemory 翻译 |
 | `net:dict.youdao.com` | optional | 有道翻译与词典释义 |
-| `net:openapi.youdao.com` | optional | 有道智云官方 API（可选凭据模式） |
 | `net:edge.microsoft.com` | optional | 微软翻译 |
 | `net:translate.googleapis.com` | optional | Google 翻译 |
 
-网络请求由插件 wasm 通过宿主 `host::fetch` 发出（不经页面，页面是 sandboxed iframe，没有网络权限）。除可选的有道智云凭据外没有其它 API key。所有网络能力都是 optional：拒权时仅对应功能报错，不阻塞插件加载；默认引擎 MyMemory，国内可直连。
+网络请求由插件 wasm 通过宿主 `host::fetch` 发出（不经页面，页面是 sandboxed iframe，没有网络权限）。插件不需要用户配置任何 API key，也不保存翻译凭据。所有网络能力都是 optional：拒权时仅对应功能报错，不阻塞插件加载；默认引擎 MyMemory，国内可直连。
 
 ## 设置项（`settings.schema.json`）
 
 - `engine`：`mymemory`（默认）/ `youdao` / `microsoft` / `google`
 - `targetLang`：`auto`（默认）/ `zh-CN` / `en` / `ja` / `ko` / `fr` / `de` / `ru` / `es`
 - `showDictionary`：是否查询有道词典（默认 `true`）
-- `youdaoAppKey` / `youdaoAppSecret`：有道智云官方 API 凭据（可选；两者都填才启用，启用后有道引擎走官方接口）
 - `splitWords`：是否自动拆分驼峰/下划线标识符（默认 `true`）
 - `maxHistory`：历史记录条数上限（10–500，默认 `100`）
 
@@ -108,7 +106,7 @@ cd openidea-translate
 cargo test                        # 单元测试（纯逻辑 + 引擎载荷解析）
 openidea-plugin build             # 编译 → dist/plugin.wasm
 openidea-plugin check .           # 用 IDE 同样的规则校验清单/包结构
-openidea-plugin pack              # → suhaoran.translate-0.1.0.oiplugin
+openidea-plugin pack              # → suhaoran.translate-0.1.1.oiplugin
 openidea-plugin link .            # 在 IDE 中加载本目录（无需安装）
 ```
 

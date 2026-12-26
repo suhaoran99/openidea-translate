@@ -93,8 +93,6 @@ struct Prefs {
     engine: String,
     target: String,
     source: String,
-    youdao_app_key: String,
-    youdao_app_secret: String,
     show_dictionary: bool,
     split_words: bool,
     max_history: usize,
@@ -166,8 +164,6 @@ fn load_prefs(state: &State) -> Prefs {
         engine,
         target,
         source,
-        youdao_app_key: host::setting_string("youdaoAppKey").unwrap_or_default(),
-        youdao_app_secret: host::setting_string("youdaoAppSecret").unwrap_or_default(),
         show_dictionary: host::setting_bool("showDictionary").unwrap_or(true),
         split_words: host::setting_bool("splitWords").unwrap_or(true),
         max_history,
@@ -306,11 +302,7 @@ fn translate_and_record(
     }
     let (query, split) = query_text(text, prefs.split_words);
     let target = resolve_with_source(&query, &prefs.target, &prefs.source);
-    let creds = engine::YoudaoCreds {
-        app_key: prefs.youdao_app_key.clone(),
-        app_secret: prefs.youdao_app_secret.clone(),
-    };
-    let out = engine::translate(&prefs.engine, &query, &target, &creds)?;
+    let out = engine::translate(&prefs.engine, &query, &target)?;
     let translation = out.translation.trim().to_string();
     if translation.is_empty() {
         return Err("引擎返回了空译文".to_string());
@@ -871,12 +863,21 @@ mod tests {
             engine: "mymemory".to_string(),
             target: "auto".to_string(),
             source: "auto".to_string(),
-            youdao_app_key: String::new(),
-            youdao_app_secret: String::new(),
             show_dictionary: true,
             split_words: true,
             max_history: 3,
         }
+    }
+
+    #[test]
+    fn credential_mode_and_plaintext_settings_are_removed() {
+        let schema: serde_json::Value =
+            serde_json::from_str(include_str!("../settings.schema.json")).unwrap();
+        let properties = schema["properties"].as_object().unwrap();
+        assert!(!properties.contains_key("youdaoAppKey"));
+        assert!(!properties.contains_key("youdaoAppSecret"));
+        let manifest = include_str!("../plugin.toml");
+        assert!(!manifest.contains("openapi.youdao.com"));
     }
 
     #[test]

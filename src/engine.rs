@@ -1,7 +1,6 @@
 //! 翻译与词典后端：
 //! - MyMemory 公共翻译接口（自动检测源语言，国内可直连，无需 key）
 //! - 有道 `dict.youdao.com/jsonapi_s` 网页翻译接口（免密钥，国内可直连）；
-//!   配置了有道智云 appKey/appSecret 后改走官方 API `openapi.youdao.com/api`（v3 签名）
 //! - 微软 Edge `translatetext` 免密钥接口（整句质量好，国内可直连）
 //! - Google 网页翻译接口（需能访问 Google）
 //! - 有道词典 `jsonapi`（音标、释义、例句，仅用于单词/短语）
@@ -116,33 +115,10 @@ pub fn url_encode(input: &str) -> String {
     out
 }
 
-/// 有道智云官方 API 的凭据；两者都配置了才走官方接口，否则用免费网页接口。
-pub struct YoudaoCreds {
-    pub app_key: String,
-    pub app_secret: String,
-}
-
-impl YoudaoCreds {
-    pub fn configured(&self) -> bool {
-        !self.app_key.trim().is_empty() && !self.app_secret.trim().is_empty()
-    }
-}
-
-pub fn translate(
-    engine: &str,
-    text: &str,
-    target: &str,
-    creds: &YoudaoCreds,
-) -> Result<Translation, String> {
+pub fn translate(engine: &str, text: &str, target: &str) -> Result<Translation, String> {
     match engine {
         "google" => translate_google(text, target),
-        "youdao" => {
-            if creds.configured() {
-                translate_youdao_api(text, target, creds)
-            } else {
-                translate_youdao_web(text, target)
-            }
-        }
+        "youdao" => translate_youdao_web(text, target),
         "microsoft" => translate_microsoft(text, target),
         _ => translate_mymemory(text, target),
     }
@@ -256,102 +232,6 @@ fn translate_youdao_web(text: &str, target: &str) -> Result<Translation, String>
     let body = http_get(&url)?;
     let v: Value = serde_json::from_str(&body).map_err(|e| format!("有道翻译响应解析失败：{e}"))?;
     parse_youdao_s(&v)
-}
-
-/// 有道智云官方 API（v3 签名）：input 规则 ≤20 字符原样，否则前 10 字符+字符数+后 10 字符。
-fn youdao_api_input(q: &str) -> String {
-    let chars: Vec<char> = q.chars().collect();
-    if chars.len() <= 20 {
-        q.to_string()
-    } else {
-        let head: String = chars[..10].iter().collect();
-        let tail: String = chars[chars.len() - 10..].iter().collect();
-        format!("{head}{}{tail}", chars.len())
-    }
-}
-
-/// 签名 = sha256(appKey + input + salt + curtime + appSecret)。
-fn youdao_api_sign(app_key: &str, app_secret: &str, q: &str, salt: &str, curtime: &str) -> String {
-    let material = format!("{app_key}{}{salt}{curtime}{app_secret}", youdao_api_input(q));
-    sha256_hex(&material)
-}
-
-fn translate_youdao_api(
-    text: &str,
-    target: &str,
-    creds: &YoudaoCreds,
-) -> Result<Translation, String> {
-    let to = engine_lang("youdao", target);
-    let millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0);
-    let salt = format!("{}{}", millis, text.chars().count() % 10);
-    let curtime = format!("{}", millis / 1000);
-    let sign = youdao_api_sign(&creds.app_key, &creds.app_secret, text, &salt, &curtime);
-    let body = format!(
-        "q={}&from=auto&to={}&appKey={}&salt={}&sign={}&signType=v3&curtime={}",
-        url_encode(text),
-        url_encode(&to),
-        url_encode(&creds.app_key),
-        salt,
-        sign,
-        curtime
-    );
-    let raw = http_post(
-        "https://openapi.youdao.com/api",
-        "application/x-www-form-urlencoded",
-        &body,
-    )?;
-    let v: Value = serde_json::from_str(&raw).map_err(|e| format!("有道智云响应解析失败：{e}"))?;
-    parse_youdao_api(&v)
-}
-
-/// 解析有道智云 API 响应：errorCode 0 + translation 数组。
-pub fn parse_youdao_api(v: &Value) -> Result<Translation, String> {
-    let code = flex_i64(&v["errorCode"]).unwrap_or(-1);
-    if code != 0 {
-        return Err(format!("有道智云错误 {}: {}", code, youdao_api_error(code)));
-    }
-    let mut parts: Vec<String> = Vec::new();
-    if let Some(arr) = v["translation"].as_array() {
-        for t in arr {
-            if let Some(s) = t.as_str() {
-                let s = s.trim();
-                if !s.is_empty() {
-                    parts.push(s.to_string());
-                }
-            }
-        }
-    }
-    if parts.is_empty() {
-        return Err("有道智云返回了空结果".to_string());
-    }
-    Ok(Translation {
-        translation: parts.join("\n"),
-        detected: String::new(),
-    })
-}
-
-fn youdao_api_error(code: i64) -> &'static str {
-    match code {
-        101 => "缺少必填参数",
-        102 => "不支持的签名类型",
-        103 => "不支持的签名",
-        104 => "不支持的签名长度",
-        105 | 106 => "参数错误",
-        107 => "不支持的语言",
-        108 | 111 => "appKey 无效或账户异常，请检查设置",
-        109 => "文本超过批量翻译长度限制",
-        110 => "无有效方式访问该接口",
-        112 => "请求过于频繁，请稍后再试",
-        113 => "账户余额不足",
-        114 => "账户已欠费",
-        201 => "请求被检测为攻击",
-        206 => "请求时间戳无效（请检查系统时钟）",
-        207 => "重复请求被拦截",
-        _ => "未知错误",
-    }
 }
 
 /// 解析 `jsonapi_s` 翻译响应：fanyi → 词典(ec/ce) → 网络释义 → 简单词条。
@@ -531,92 +411,6 @@ pub fn md5_hex(input: &str) -> String {
         for byte in word.to_le_bytes() {
             out.push_str(&format!("{byte:02x}"));
         }
-    }
-    out
-}
-
-const SHA256_K: [u32; 64] = [
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-];
-
-/// 小写十六进制 SHA-256（纯 Rust，wasm 里没有哈希依赖可用），有道智云 v3 签名用。
-pub fn sha256_hex(input: &str) -> String {
-    let msg = input.as_bytes();
-    let bit_len = (msg.len() as u64) * 8;
-
-    // 填充：0x80 + 若干 0x00 使长度 ≡ 56 (mod 64)，再补 8 字节大端比特长度。
-    let mut data = Vec::with_capacity(msg.len() + 72);
-    data.extend_from_slice(msg);
-    data.push(0x80);
-    while data.len() % 64 != 56 {
-        data.push(0);
-    }
-    data.extend_from_slice(&bit_len.to_be_bytes());
-
-    let mut h: [u32; 8] = [
-        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-        0x5be0cd19,
-    ];
-    for chunk in data.chunks_exact(64) {
-        let mut w = [0u32; 64];
-        for i in 0..16 {
-            w[i] = u32::from_be_bytes([
-                chunk[i * 4],
-                chunk[i * 4 + 1],
-                chunk[i * 4 + 2],
-                chunk[i * 4 + 3],
-            ]);
-        }
-        for i in 16..64 {
-            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
-            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-            w[i] = w[i - 16]
-                .wrapping_add(s0)
-                .wrapping_add(w[i - 7])
-                .wrapping_add(s1);
-        }
-        let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
-            (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
-        for i in 0..64 {
-            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-            let ch = (e & f) ^ (!e & g);
-            let t1 = hh
-                .wrapping_add(s1)
-                .wrapping_add(ch)
-                .wrapping_add(SHA256_K[i])
-                .wrapping_add(w[i]);
-            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-            let maj = (a & b) ^ (a & c) ^ (b & c);
-            let t2 = s0.wrapping_add(maj);
-            hh = g;
-            g = f;
-            f = e;
-            e = d.wrapping_add(t1);
-            d = c;
-            c = b;
-            b = a;
-            a = t1.wrapping_add(t2);
-        }
-        h[0] = h[0].wrapping_add(a);
-        h[1] = h[1].wrapping_add(b);
-        h[2] = h[2].wrapping_add(c);
-        h[3] = h[3].wrapping_add(d);
-        h[4] = h[4].wrapping_add(e);
-        h[5] = h[5].wrapping_add(f);
-        h[6] = h[6].wrapping_add(g);
-        h[7] = h[7].wrapping_add(hh);
-    }
-
-    let mut out = String::with_capacity(64);
-    for word in h {
-        out.push_str(&format!("{word:08x}"));
     }
     out
 }
@@ -915,41 +709,5 @@ mod tests {
         assert_eq!(engine_lang("microsoft", "zh-CN"), "zh-Hans");
         assert_eq!(engine_lang("google", "zh-CN"), "zh-CN");
         assert_eq!(engine_lang("mymemory", "ja"), "ja");
-    }
-
-    #[test]
-    fn sha256_matches_rfc_vectors() {
-        assert_eq!(
-            sha256_hex(""),
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-        );
-        assert_eq!(
-            sha256_hex("abc"),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
-        assert_eq!(
-            sha256_hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
-            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
-        );
-    }
-
-    #[test]
-    fn youdao_api_input_truncates_long_text() {
-        assert_eq!(youdao_api_input("hello"), "hello");
-        assert_eq!(
-            youdao_api_input("abcdefghijklmnopqrstuvwxyz"),
-            "abcdefghij26qrstuvwxyz"
-        );
-    }
-
-    #[test]
-    fn parses_youdao_api_payload() {
-        let ok: Value =
-            serde_json::from_str(r#"{"errorCode":"0","translation":["你好"]}"#).unwrap();
-        let t = parse_youdao_api(&ok).unwrap();
-        assert_eq!(t.translation, "你好");
-
-        let err: Value = serde_json::from_str(r#"{"errorCode":113}"#).unwrap();
-        assert!(parse_youdao_api(&err).unwrap_err().contains("余额不足"));
     }
 }
