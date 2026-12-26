@@ -1,7 +1,8 @@
 id = "suhaoran.translate"
 name = "Translate"
-version = "0.1.1"
+version = "0.1.2"
 description = "参照 JetBrains TranslationPlugin：翻译选中文本或输入内容，支持多引擎、词典释义、历史记录与收藏。"
+description-file = "docs/overview.md"
 authors = ["suhaoran"]
 license = "MIT"
 categories = ["tools"]

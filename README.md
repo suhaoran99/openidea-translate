@@ -2,7 +2,7 @@
 
 参照 [YiiGuxing/TranslationPlugin](https://github.com/YiiGuxing/TranslationPlugin)（JetBrains 官方商店的翻译插件）做的 OpenIDEA 翻译插件。
 
-包：`suhaoran.translate-0.1.1.oiplugin` ｜ 插件 id：`suhaoran.translate` ｜ API：`^1.21`
+包：`suhaoran.translate-0.1.2.oiplugin` ｜ 插件 id：`suhaoran.translate` ｜ API：`^1.21`
 
 ## 总览
 
@@ -67,7 +67,7 @@
 ## 安装
 
 - 已通过 `openidea-plugin link .` 链接本目录；在 OpenIDEA 里打开 `Settings › Plugins` 后生效（首次需刷新插件列表）
-- 也可以安装打包好的 `suhaoran.translate-0.1.1.oiplugin`
+- 也可以安装打包好的 `suhaoran.translate-0.1.2.oiplugin`
 
 ## 权限
 
@@ -106,7 +106,7 @@ cd openidea-translate
 cargo test                        # 单元测试（纯逻辑 + 引擎载荷解析）
 openidea-plugin build             # 编译 → dist/plugin.wasm
 openidea-plugin check .           # 用 IDE 同样的规则校验清单/包结构
-openidea-plugin pack              # → suhaoran.translate-0.1.1.oiplugin
+openidea-plugin pack              # → suhaoran.translate-0.1.2.oiplugin
 openidea-plugin link .            # 在 IDE 中加载本目录（无需安装）
 ```
 
