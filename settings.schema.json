@@ -1,0 +1,68 @@
+{
+  "properties": {
+    "engine": {
+      "type": "string",
+      "title": "翻译引擎",
+      "description": "默认翻译引擎。在翻译窗口或状态栏里切换过引擎时以切换后的为准；再次修改这里会恢复到这里的值",
+      "default": "mymemory",
+      "enum": ["mymemory", "youdao", "microsoft", "google"],
+      "enumOptions": [
+        { "value": "mymemory", "label": "MyMemory", "description": "免费公共翻译接口，无需配置；国内可直连，匿名有每日额度" },
+        { "value": "youdao", "label": "有道翻译", "description": "有道网页翻译接口，免密钥、国内可直连；词典数据最全" },
+        { "value": "microsoft", "label": "微软翻译", "description": "Edge 免密钥接口，整句翻译质量好，国内可直连" },
+        { "value": "google", "label": "Google 翻译", "description": "translate.googleapis.com 公共接口，需要能访问 Google" }
+      ]
+    },
+    "targetLang": {
+      "type": "string",
+      "title": "目标语言",
+      "description": "翻译的目标语言。“自动”表示中文翻成英文、其它语言翻成简体中文；在翻译窗口里改了目标语言也会记住",
+      "default": "auto",
+      "enum": ["auto", "zh-CN", "en", "ja", "ko", "fr", "de", "ru", "es"],
+      "enumOptions": [
+        { "value": "auto", "label": "自动（中 ↔ 英）", "description": "源文本以中文为主时翻成英文，否则翻成简体中文" },
+        { "value": "zh-CN", "label": "简体中文" },
+        { "value": "en", "label": "English" },
+        { "value": "ja", "label": "日本語" },
+        { "value": "ko", "label": "한국어" },
+        { "value": "fr", "label": "Français" },
+        { "value": "de", "label": "Deutsch" },
+        { "value": "ru", "label": "Русский" },
+        { "value": "es", "label": "Español" }
+      ]
+    },
+    "showDictionary": {
+      "type": "boolean",
+      "title": "显示有道词典释义",
+      "description": "对单词或短语额外查询有道词典，显示音标、基本释义和例句（需要网络）",
+      "default": true
+    },
+    "youdaoAppKey": {
+      "type": "string",
+      "title": "有道智云 appKey",
+      "description": "可选。填写有道智云（ai.youdao.com）的应用 ID 后，有道引擎改走官方 API；应用密钥以明文保存在设置里，请勿在共享环境使用。留空则使用免费网页接口",
+      "default": ""
+    },
+    "youdaoAppSecret": {
+      "type": "string",
+      "title": "有道智云应用密钥",
+      "description": "有道智云应用的密钥，需与上方 appKey 同时填写；注意：以明文保存在设置里",
+      "default": ""
+    },
+    "splitWords": {
+      "type": "boolean",
+      "title": "自动拆分驼峰 / 下划线标识符",
+      "description": "翻译单个标识符时先断词，例如 getUserById 按 “get user by id” 翻译，helloworld 不受影响",
+      "default": true
+    },
+    "maxHistory": {
+      "type": "integer",
+      "title": "历史记录最多保留条数",
+      "description": "翻译窗口中历史记录的上限（10–500）",
+      "default": 100,
+      "minimum": 10,
+      "maximum": 500,
+      "step": 10
+    }
+  }
+}

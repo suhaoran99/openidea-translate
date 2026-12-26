@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Translate</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    font: 15px/1.4 var(--openidea-font-ui, system-ui, -apple-system, "Segoe UI", sans-serif);
+    color: var(--openidea-fg, #d4d4d4);
+  }
+  .pill {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 24px; border-radius: 22px;
+    background: var(--openidea-bg-panel, #2b2d30);
+    border: 1px solid var(--openidea-border, #393b40);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+    pointer-events: none;
+  }
+  .spin {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2.5px solid color-mix(in srgb, var(--openidea-fg, #d4d4d4) 25%, transparent);
+    border-top-color: var(--openidea-fg, #d4d4d4);
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="pill" class="pill" style="display: none"><span class="spin" aria-hidden="true"></span>翻译中…</div>
+<script>
+  (function () {
+    const pill = document.getElementById("pill");
+    const bridge = window.openidea;
+    function onMessage(text) {
+      let payload;
+      try { payload = JSON.parse(text); } catch (err) { return; }
+      if (payload.type === "spinner") {
+        pill.style.display = payload.on ? "flex" : "none";
+      }
+    }
+    if (bridge && bridge.onMessage) bridge.onMessage(onMessage);
+  })();
+</script>
+</body>
+</html>

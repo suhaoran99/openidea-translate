@@ -1,0 +1,132 @@
+id = "suhaoran.translate"
+name = "Translate"
+version = "0.1.0"
+description = "参照 JetBrains TranslationPlugin：翻译选中文本或输入内容，支持多引擎、词典释义、历史记录与收藏。"
+authors = ["suhaoran"]
+license = "MIT"
+categories = ["tools"]
+icon = "icons/translate.svg"
+engines.openidea = "^1.21"
+wasm = "dist/plugin.wasm"
+activation = ["on-command:*", "on-event:settings-changed"]
+
+[capabilities]
+required = ["editor.read", "editor.write", "storage"]
+optional = [
+  "clipboard",
+  "clipboard.read",
+  "events",
+  "net:api.mymemory.translated.net",
+  "net:dict.youdao.com",
+  "net:translate.googleapis.com",
+  "net:edge.microsoft.com",
+  "net:openapi.youdao.com",
+]
+
+[[contributes.commands]]
+id = "translate"
+title = "Translate: 翻译选中文本"
+category = "Translate"
+
+[[contributes.commands]]
+id = "open"
+title = "Translate: 打开翻译窗口"
+category = "Translate"
+
+[[contributes.commands]]
+id = "replace"
+title = "Translate: 用译文替换选中文本"
+category = "Translate"
+
+[[contributes.commands]]
+id = "switch-engine"
+title = "Translate: 切换翻译引擎"
+category = "Translate"
+
+[[contributes.commands]]
+id = "switch-language"
+title = "Translate: 切换目标语言"
+category = "Translate"
+
+[[contributes.commands]]
+id = "paste"
+title = "Translate: 翻译剪贴板内容"
+category = "Translate"
+
+[[contributes.commands]]
+id = "settings"
+title = "Translate: 打开设置"
+category = "Translate"
+
+[[contributes.keymaps]]
+command = "translate"
+key = "Ctrl+Alt+T"
+mac = "Meta+Alt+T"
+
+[[contributes.keymaps]]
+command = "open"
+key = "Ctrl+Alt+O"
+mac = "Meta+Alt+O"
+
+[[contributes.keymaps]]
+command = "replace"
+key = "Ctrl+Alt+R"
+mac = "Meta+Alt+R"
+
+[[contributes.keymaps]]
+command = "paste"
+key = "Ctrl+Alt+V"
+mac = "Meta+Alt+V"
+
+[[contributes.statusBar]]
+id = "engine"
+text = "Translate"
+tooltip = "Translate：点击打开翻译窗口"
+command = "open"
+priority = 60
+
+[[contributes.dialogs]]
+id = "translate-dialog"
+title = "Translate"
+web = "web/index.html"
+width = 760
+height = 640
+
+[[contributes.overlays]]
+id = "translating"
+web = "web/translating.html"
+width = 220
+height = 64
+anchor = "center"
+interactive = false
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "translate"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "replace"
+
+[[contributes.menus]]
+menu = "tools"
+command = "open"
+
+[[contributes.menus]]
+menu = "tools"
+command = "switch-engine"
+
+[[contributes.menus]]
+menu = "tools"
+command = "paste"
+
+[[contributes.menus]]
+menu = "tools"
+command = "switch-language"
+
+[[contributes.menus]]
+menu = "tools"
+command = "settings"
+
+[contributes.settings]
+schema = "settings.schema.json"

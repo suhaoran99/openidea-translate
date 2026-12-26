@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Translate</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    overflow: hidden;
+    font: 13px/1.5 var(--openidea-font-ui, system-ui, -apple-system, "Segoe UI", sans-serif);
+    color: var(--openidea-fg, #d4d4d4);
+    background: var(--openidea-bg, #1e1f22);
+  }
+  button, select, textarea { font: inherit; }
+  .hidden { display: none !important; }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--openidea-fg-muted, #9da0a8) 35%, transparent);
+    border: 2px solid transparent; border-radius: 6px; background-clip: content-box;
+  }
+
+  /* ---------- 框架 ---------- */
+  .app { display: flex; flex-direction: column; height: 100vh; }
+  .spacer { flex: 1; }
+
+  /* ---------- 顶栏：源语言 ⇄ 目标语言 · 引擎 · 设置 ---------- */
+  .top {
+    flex: none; display: flex; align-items: center; gap: 6px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--openidea-border, #393b40);
+    background: var(--openidea-bg-toolbar, var(--openidea-bg-panel, #2b2d30));
+  }
+  select.lang {
+    max-width: 150px; padding: 3px 8px; border-radius: 4px;
+    color: inherit; background: transparent;
+    border: 1px solid transparent; outline: none; cursor: pointer;
+  }
+  select.lang:hover { border-color: var(--openidea-border, #393b40); background: var(--openidea-bg-hover, #2a2c30); }
+  select.lang:focus-visible { border-color: var(--openidea-focus-ring, #3574f0); box-shadow: 0 0 0 1px var(--openidea-focus-ring, #3574f0); }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+    padding: 4px 7px; border-radius: 5px; color: var(--openidea-fg-muted, #9da0a8); background: transparent;
+    border: 1px solid transparent; line-height: 1.2; white-space: nowrap;
+  }
+  .icon-btn:hover { background: var(--openidea-bg-hover, #2a2c30); border-color: var(--openidea-border, #393b40); color: var(--openidea-fg, #d4d4d4); }
+  .icon-btn:focus-visible { outline: 2px solid var(--openidea-focus-ring, #3574f0); outline-offset: 1px; }
+  .icon-btn.on { color: #e3b341; }
+  .icon-btn svg { display: block; }
+
+  /* ---------- 双栏翻译区 ---------- */
+  .split { flex: 1; min-height: 0; display: flex; }
+  .col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .divider { flex: none; width: 1px; background: var(--openidea-border, #393b40); }
+  #input {
+    flex: 1; min-height: 0; resize: none; border: none; outline: none;
+    padding: 12px 14px; color: inherit; background: transparent;
+    font-size: 14px; line-height: 1.6;
+  }
+  #input::placeholder { color: var(--openidea-fg-muted, #9da0a8); }
+  .col-bar {
+    flex: none; display: flex; align-items: center; gap: 3px;
+    padding: 4px 8px; min-height: 32px;
+    border-top: 1px solid var(--openidea-border, #393b40);
+    background: color-mix(in srgb, var(--openidea-fg, #d4d4d4) 3%, transparent);
+  }
+  .hint { color: var(--openidea-fg-muted, #9da0a8); font-size: 11px; white-space: nowrap; }
+  kbd {
+    display: inline-block;
+    padding: 2px 8px; font-size: 12px; font-weight: 600; font-family: var(--openidea-font-mono, ui-monospace, monospace);
+    color: var(--openidea-fg, #d4d4d4); white-space: nowrap;
+    border: 1px solid color-mix(in srgb, var(--openidea-fg, #d4d4d4) 30%, transparent);
+    border-bottom-width: 2px; border-radius: 5px;
+    background: color-mix(in srgb, var(--openidea-fg, #d4d4d4) 12%, transparent);
+  }
+
+  /* ---------- 右栏：空状态 / 结果 ---------- */
+  .empty {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; color: var(--openidea-fg-muted, #9da0a8); text-align: center; padding: 20px;
+  }
+  .empty-art {
+    width: 46px; height: 46px; display: grid; place-items: center; font-size: 22px;
+    border: 1px solid var(--openidea-border, #393b40); border-radius: 12px;
+    background: var(--openidea-bg-panel, #2b2d30);
+  }
+  .empty p { margin: 0; max-width: 480px; }
+
+  .result { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 8px; }
+  .translation {
+    flex: none; font-size: 19px; line-height: 1.55; font-weight: 500;
+    white-space: pre-wrap; word-break: break-word; user-select: text;
+  }
+  .meta { color: var(--openidea-fg-muted, #9da0a8); font-size: 12px; }
+  .split-note {
+    font-size: 12px; color: var(--openidea-fg-muted, #9da0a8);
+    padding: 4px 9px; border-left: 2px solid var(--openidea-focus-ring, #3574f0);
+    background: color-mix(in srgb, var(--openidea-focus-ring, #3574f0) 8%, transparent);
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .dict {
+    display: flex; flex-direction: column; gap: 6px; padding: 9px 12px;
+    border: 1px solid var(--openidea-border, #393b40); border-radius: 8px;
+    background: var(--openidea-bg-panel, #2b2d30);
+  }
+  .phonetic { color: var(--openidea-fg-muted, #9da0a8); font-size: 12.5px; }
+  .explains { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+  .examples { display: flex; flex-direction: column; gap: 6px; }
+  .example { font-size: 12.5px; line-height: 1.55; }
+  .example .zh { color: var(--openidea-fg-muted, #9da0a8); }
+
+  /* ---------- 历史 / 收藏 ---------- */
+  .pane { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow: hidden; }
+  .list-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 28px; }
+  .list-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .count { font-size: 11px; opacity: .65; margin-left: 4px; }
+  .btn {
+    padding: 4px 11px; cursor: pointer; border-radius: 5px; line-height: 1.45; white-space: nowrap;
+    color: inherit; background: transparent; border: 1px solid var(--openidea-border, #393b40);
+  }
+  .btn:hover { background: var(--openidea-bg-hover, #2a2c30); }
+  .btn:focus-visible { outline: 2px solid var(--openidea-focus-ring, #3574f0); outline-offset: 1px; }
+  .btn.danger:hover { color: #f85149; border-color: #f85149; }
+  .list { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+  .empty-list { color: var(--openidea-fg-muted, #9da0a8); text-align: center; padding: 36px 0; }
+  .item {
+    display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px;
+    border: 1px solid var(--openidea-border, #393b40); border-radius: 8px;
+    background: var(--openidea-bg-panel, #2b2d30);
+  }
+  .item:hover { border-color: color-mix(in srgb, var(--openidea-focus-ring, #3574f0) 55%, var(--openidea-border, #393b40)); }
+  .item-main { flex: 1; min-width: 0; cursor: pointer; }
+  .item-main:focus-visible { outline: 2px solid var(--openidea-focus-ring, #3574f0); outline-offset: 2px; border-radius: 4px; }
+  .item-src { color: var(--openidea-fg-muted, #9da0a8); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-trans { margin-top: 2px; font-size: 13.5px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+  .item-meta { margin-top: 4px; color: var(--openidea-fg-muted, #9da0a8); font-size: 11.5px; }
+  .item-actions { flex: none; display: flex; gap: 2px; }
+
+  /* ---------- 底栏 / toast ---------- */
+  .foot {
+    flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 12px; font-size: 11.5px; color: var(--openidea-fg-muted, #9da0a8);
+    border-top: 1px solid var(--openidea-border, #393b40);
+    background: var(--openidea-bg-toolbar, var(--openidea-bg-panel, #2b2d30));
+  }
+  .foot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 46px; z-index: 20; max-width: 74%;
+    transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
+    padding: 6px 14px; border-radius: 6px; text-align: center;
+    border: 1px solid var(--openidea-border, #393b40);
+    background: var(--openidea-bg-toolbar, #2b2d30);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .3);
+    transition: opacity .15s ease, transform .15s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.error { color: #f85149; border-color: color-mix(in srgb, #f85149 60%, transparent); }
+
+  @media (max-width: 560px) {
+    .hint { display: none; }
+    select.lang { max-width: 110px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <select id="source" class="lang" aria-label="源语言"></select>
+    <button id="swap" class="icon-btn" title="交换语言" aria-label="交换语言">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h12M13 4l3 3-3 3"/><path d="M20 17H8M11 14l-3 3 3 3"/></svg>
+    </button>
+    <select id="target" class="lang" aria-label="目标语言"></select>
+    <span class="spacer"></span>
+    <select id="engine" class="lang" aria-label="翻译引擎"></select>
+    <button id="settings" class="icon-btn" title="打开设置" aria-label="打开设置">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.2 5.2l2.2 2.2M16.6 16.6l2.2 2.2M18.8 5.2l-2.2 2.2M7.4 16.6l-2.2 2.2"/></svg>
+    </button>
+  </header>
+
+  <main class="split" id="pane-translate">
+    <section class="col">
+      <textarea id="input" autofocus spellcheck="false" placeholder="输入或粘贴要翻译的文本…"></textarea>
+      <div class="col-bar">
+        <button id="paste-btn" class="icon-btn" title="从剪贴板粘贴" aria-label="从剪贴板粘贴">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/></svg>
+        </button>
+        <button id="clear-input" class="icon-btn" title="清空" aria-label="清空输入">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2M7 6l1 14h8l1-14M10 10.5v6M14 10.5v6"/></svg>
+        </button>
+        <span class="spacer"></span>
+        <span id="enter-hint" class="hint"></span>
+        <button id="history-btn" class="icon-btn" title="历史记录" aria-label="历史记录">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"></div>
+
+    <section class="col">
+      <div id="result-empty" class="empty">
+        <div class="empty-art">文</div>
+        <p>在编辑器里选中文本后按快捷键 / 右键「Translate：翻译选中文本」，<br>或者在左侧输入，稍候即自动翻译。</p>
+        <p id="shortcut-hints"></p>
+      </div>
+      <div id="result" class="result hidden">
+        <div id="translation" class="translation"></div>
+        <div id="meta" class="meta"></div>
+        <div id="split-note" class="split-note hidden"></div>
+        <div id="dict" class="dict hidden">
+          <div id="phonetic" class="phonetic"></div>
+          <ul id="explains" class="explains"></ul>
+          <div id="examples" class="examples"></div>
+        </div>
+      </div>
+      <div class="col-bar">
+        <button id="fav-btn" class="icon-btn" title="收藏或取消收藏" aria-pressed="false" aria-label="收藏或取消收藏">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>
+        </button>
+        <span class="spacer"></span>
+        <button id="copy-btn" class="icon-btn" title="复制译文" aria-label="复制译文">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h8A1.5 1.5 0 0 1 14 4.5V5"/></svg>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <main class="pane hidden" id="pane-history">
+    <div class="list-head">
+      <button id="history-back" class="icon-btn" title="返回翻译" aria-label="返回翻译">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+      </button>
+      <h2>历史记录<span class="count" id="history-count"></span></h2>
+      <span class="spacer"></span>
+      <button id="goto-favorites" class="icon-btn" title="查看收藏">收藏</button>
+      <button id="clear-history" class="btn danger">清空历史</button>
+    </div>
+    <div id="history-list" class="list"></div>
+  </main>
+
+  <main class="pane hidden" id="pane-favorites">
+    <div class="list-head">
+      <button id="favorites-back" class="icon-btn" title="返回翻译" aria-label="返回翻译">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+      </button>
+      <h2>收藏<span class="count" id="fav-count"></span></h2>
+      <span class="spacer"></span>
+      <button id="goto-history" class="icon-btn" title="查看历史">历史</button>
+      <button id="clear-favorites" class="btn danger">清空收藏</button>
+    </div>
+    <div id="favorites-list" class="list"></div>
+  </main>
+
+  <footer class="foot">
+    <span id="status"></span>
+    <span>Esc 关闭</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const bridge = window.openidea;
+  const state = {
+    history: [], favorites: [], engine: "mymemory", target: "auto", source: "auto",
+    engines: [], targets: [], sources: [], maxHistory: 100, showDictionary: true, splitWords: true
+  };
+  let current = null;
+  let busy = false;
+  let pendingPaste = false;
+  let toastTimer = 0;
+  let autoTimer = 0;
+  let lastAuto = "";
+  const STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
+  const STAR_FILLED = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>';
+
+  function send(message) {
+    if (!bridge || !bridge.postMessage) return;
+    try { bridge.postMessage(JSON.stringify(message)); } catch (err) { toast("无法与插件通信：" + err, true); }
+  }
+
+  function toast(message, error) {
+    const el = $("toast");
+    el.textContent = message || "";
+    el.classList.toggle("error", !!error);
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function labelOf(list, id) {
+    const hit = (list || []).find((x) => x.id === id);
+    return hit ? hit.label : id;
+  }
+  function engineLabel(id) { return labelOf(state.engines, id) || id || ""; }
+  function targetLabel(id) { return labelOf(state.targets, id) || id || ""; }
+
+  function languageName(code) {
+    if (!code) return "";
+    const low = String(code).toLowerCase();
+    if (low.startsWith("zh")) return "中文";
+    const names = { en: "英语", ja: "日语", ko: "韩语", fr: "法语", de: "德语", ru: "俄语", es: "西班牙语" };
+    return names[low.split("-")[0]] || String(code);
+  }
+
+  function updateStatus() {
+    const bits = [engineLabel(state.engine), "→", targetLabel(state.target)];
+    if (!state.showDictionary) bits.push("词典释义已关");
+    $("status").textContent = bits.join(" ");
+  }
+
+  function fillSelect(select, items, value) {
+    select.textContent = "";
+    for (const item of (items || [])) {
+      const opt = document.createElement("option");
+      opt.value = item.id;
+      opt.textContent = item.label;
+      select.appendChild(opt);
+    }
+    if (value) select.value = value;
+  }
+
+  function applyState(payload) {
+    if (Array.isArray(payload.history)) state.history = payload.history;
+    if (Array.isArray(payload.favorites)) state.favorites = payload.favorites;
+    if (Array.isArray(payload.engines)) state.engines = payload.engines;
+    if (Array.isArray(payload.targets)) state.targets = payload.targets;
+    if (Array.isArray(payload.sources) && payload.sources.length) state.sources = payload.sources;
+    if (typeof payload.engine === "string") state.engine = payload.engine;
+    if (typeof payload.target === "string") state.target = payload.target;
+    if (typeof payload.source === "string") state.source = payload.source;
+    if (typeof payload.maxHistory === "number") state.maxHistory = payload.maxHistory;
+    if (typeof payload.showDictionary === "boolean") state.showDictionary = payload.showDictionary;
+    if (typeof payload.splitWords === "boolean") state.splitWords = payload.splitWords;
+
+    fillSelect($("engine"), state.engines, state.engine);
+    fillSelect($("target"), state.targets, state.target);
+    fillSelect($("source"), state.sources, state.source);
+    $("history-count").textContent = state.history.length ? String(state.history.length) : "";
+    $("fav-count").textContent = state.favorites.length ? String(state.favorites.length) : "";
+    updateStatus();
+    renderLists();
+    updateFavButton();
+  }
+
+  function isFavorite(entry) {
+    return !!entry && state.favorites.some((f) => f.id === entry.id);
+  }
+
+  function updateFavButton() {
+    const btn = $("fav-btn");
+    const fav = isFavorite(current);
+    btn.innerHTML = fav ? STAR_FILLED : STAR;
+    btn.classList.toggle("on", fav);
+    btn.title = fav ? "取消收藏" : "收藏";
+    btn.setAttribute("aria-pressed", fav ? "true" : "false");
+  }
+
+  function displayEntry(entry) {
+    if (!entry) return;
+    current = entry;
+    switchView("translate");
+    if (typeof entry.text === "string" && $("input").value !== entry.text) $("input").value = entry.text;
+    $("result-empty").classList.add("hidden");
+    $("result").classList.remove("hidden");
+    $("translation").textContent = entry.translation || "";
+
+    const meta = [engineLabel(entry.engine), "→ " + targetLabel(entry.target)];
+    if (entry.source) meta.push("检测语言：" + languageName(entry.source));
+    if (state.splitWords && entry.query && entry.query !== entry.text) meta.push("已断词");
+    $("meta").textContent = meta.join(" · ");
+
+    if (entry.query && entry.query !== entry.text) {
+      $("split-note").textContent = "已按标识符断词后翻译：" + entry.query;
+      $("split-note").classList.remove("hidden");
+    } else {
+      $("split-note").classList.add("hidden");
+    }
+
+    const explains = Array.isArray(entry.explains) ? entry.explains : [];
+    const examples = Array.isArray(entry.examples) ? entry.examples : [];
+    const hasDict = explains.length > 0 || examples.length > 0 || !!entry.phonetic_us || !!entry.phonetic_uk;
+    const dictEl = $("dict");
+    if (!hasDict) {
+      dictEl.classList.add("hidden");
+    } else {
+      dictEl.classList.remove("hidden");
+      const phon = [];
+      if (entry.phonetic_uk) phon.push("英 /" + entry.phonetic_uk + "/");
+      if (entry.phonetic_us) phon.push("美 /" + entry.phonetic_us + "/");
+      $("phonetic").textContent = phon.join("    ");
+      $("phonetic").classList.toggle("hidden", phon.length === 0);
+      const ul = $("explains");
+      ul.textContent = "";
+      for (const line of explains) {
+        const li = document.createElement("li");
+        li.textContent = line;
+        ul.appendChild(li);
+      }
+      const ex = $("examples");
+      ex.textContent = "";
+      for (const pair of examples) {
+        const pairArr = Array.isArray(pair) ? pair : [pair && pair[0], pair && pair[1]];
+        const box = document.createElement("div");
+        box.className = "example";
+        const en = document.createElement("div");
+        en.textContent = pairArr[0] || "";
+        const zh = document.createElement("div");
+        zh.className = "zh";
+        zh.textContent = pairArr[1] || "";
+        box.appendChild(en); box.appendChild(zh);
+        ex.appendChild(box);
+      }
+    }
+    updateFavButton();
+  }
+
+  function showEntry(entry) {
+    displayEntry(entry);
+    $("input").focus();
+  }
+
+  /* ---------- 视图切换 ---------- */
+  function switchView(name) {
+    for (const pane of ["translate", "history", "favorites"]) {
+      $("pane-" + pane).classList.toggle("hidden", pane !== name);
+    }
+    if (name === "translate") $("input").focus();
+  }
+
+  /* ---------- 翻译 ---------- */
+  function setBusy(on) { busy = on; }
+
+  function doTranslate() {
+    const text = $("input").value;
+    if (!text.trim()) { toast("请先输入或粘贴要翻译的文本", true); return; }
+    if (busy) return;
+    lastAuto = text;
+    setBusy(true);
+    send({ op: "translate", text, engine: $("engine").value, target: $("target").value, source: $("source").value });
+  }
+
+  function scheduleAuto() {
+    clearTimeout(autoTimer);
+    const text = $("input").value;
+    if (!text.trim() || text === lastAuto) return;
+    autoTimer = setTimeout(doTranslate, 700);
+  }
+
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const combo = (...keys) =>
+    keys.map(([icon, name]) => (icon ? `${icon} ${name}` : name)).join(" + ");
+  $("enter-hint").textContent =
+    isMac ? combo(["⌘", "Cmd"], ["", "Enter"]) : combo(["", "Ctrl"], ["", "Enter"]);
+  const mod = isMac ? [["⌘", "Cmd"], ["⌥", "Opt"]] : [["", "Ctrl"], ["", "Alt"]];
+  $("shortcut-hints").innerHTML =
+    `快捷键：<kbd>${combo(...mod, ["", "T"])}</kbd> 翻译选区 · <kbd>${combo(...mod, ["", "R"])}</kbd> 替换选区 · <kbd>${combo(...mod, ["", "V"])}</kbd> 翻译剪贴板`;
+
+  $("input").addEventListener("input", scheduleAuto);
+  $("input").addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") { ev.preventDefault(); doTranslate(); }
+  });
+  $("clear-input").addEventListener("click", () => {
+    $("input").value = ""; lastAuto = ""; clearTimeout(autoTimer);
+    $("result").classList.add("hidden");
+    $("result-empty").classList.remove("hidden");
+    $("input").focus();
+  });
+  const retranslateIfText = () => { if ($("input").value.trim()) { lastAuto = ""; doTranslate(); } };
+  $("engine").addEventListener("change", () => { send({ op: "setEngine", engine: $("engine").value }); retranslateIfText(); });
+  $("target").addEventListener("change", () => { send({ op: "setTarget", target: $("target").value }); retranslateIfText(); });
+  $("source").addEventListener("change", () => { send({ op: "setSource", source: $("source").value }); retranslateIfText(); });
+  $("settings").addEventListener("click", () => send({ op: "openSettings" }));
+
+  $("swap").addEventListener("click", () => {
+    const s = $("source").value;
+    const t = $("target").value;
+    $("source").value = t === "auto" ? "auto" : t;
+    $("target").value = s === "auto" ? state.targets.some((x) => x.id === s) ? s : "en" : s;
+    send({ op: "setSource", source: $("source").value });
+    send({ op: "setTarget", target: $("target").value });
+    const text = $("input").value.trim();
+    const result = current && current.translation ? current.translation : text;
+    if (result) {
+      $("input").value = result;
+      lastAuto = "";
+      doTranslate();
+    }
+  });
+
+  $("copy-btn").addEventListener("click", () => {
+    if (current) send({ op: "copy", text: current.translation || "" });
+  });
+  $("fav-btn").addEventListener("click", () => {
+    if (current) send({ op: "favorite", entry: current });
+  });
+
+  async function doPaste() {
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) { $("input").value = text; doTranslate(); return; }
+      } catch (err) { /* 页面沙箱可能拒绝 Clipboard API，转到插件侧尝试 */ }
+    }
+    pendingPaste = true;
+    send({ op: "paste" });
+  }
+  $("paste-btn").addEventListener("click", doPaste);
+
+  /* ---------- 历史 / 收藏列表 ---------- */
+  function makeMiniButton(label, title, handler) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "icon-btn";
+    b.textContent = label;
+    b.title = title;
+    b.setAttribute("aria-label", title);
+    b.addEventListener("click", (ev) => { ev.stopPropagation(); handler(); });
+    return b;
+  }
+
+  function renderLists() {
+    renderList($("history-list"), state.history, "history");
+    renderList($("favorites-list"), state.favorites, "favorites");
+  }
+
+  function renderList(container, entries, mode) {
+    container.textContent = "";
+    if (!entries.length) {
+      const p = document.createElement("div");
+      p.className = "empty-list";
+      p.textContent = mode === "history" ? "还没有历史记录" : "还没有收藏；点译文旁的星标把常用结果留在这里";
+      container.appendChild(p);
+      return;
+    }
+    for (const entry of entries) {
+      const item = document.createElement("div");
+      item.className = "item";
+      const main = document.createElement("div");
+      main.className = "item-main";
+      main.tabIndex = 0;
+      main.setAttribute("role", "button");
+
+      const src = document.createElement("div");
+      src.className = "item-src";
+      src.textContent = (entry.text || "").replace(/\s+/g, " ");
+      const trans = document.createElement("div");
+      trans.className = "item-trans";
+      trans.textContent = entry.translation || "";
+      const meta = document.createElement("div");
+      meta.className = "item-meta";
+      const bits = [engineLabel(entry.engine), "→ " + targetLabel(entry.target)];
+      if ((entry.explains || []).length) bits.push("词典");
+      if (entry.query && entry.query !== entry.text) bits.push("已断词");
+      meta.textContent = bits.join(" · ");
+
+      main.appendChild(src); main.appendChild(trans); main.appendChild(meta);
+      main.addEventListener("click", () => showEntry(entry));
+      main.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); showEntry(entry); }
+      });
+
+      const actions = document.createElement("div");
+      actions.className = "item-actions";
+      actions.appendChild(makeMiniButton("复制", "复制译文", () => send({ op: "copy", text: entry.translation || "" })));
+      const fav = isFavorite(entry);
+      actions.appendChild(makeMiniButton(fav ? "★" : "☆", fav ? "取消收藏" : "收藏", () => send({ op: "favorite", entry })));
+      if (mode === "history") {
+        actions.appendChild(makeMiniButton("×", "删除这条历史记录", () => send({ op: "removeHistory", id: entry.id })));
+      }
+      item.appendChild(main); item.appendChild(actions);
+      container.appendChild(item);
+    }
+  }
+
+  function armButton(btn, armedLabel, action) {
+    let timer = 0;
+    const original = btn.textContent;
+    btn.addEventListener("click", () => {
+      if (timer) {
+        clearTimeout(timer); timer = 0;
+        btn.textContent = original;
+        action();
+        return;
+      }
+      btn.textContent = armedLabel;
+      timer = setTimeout(() => { timer = 0; btn.textContent = original; }, 2500);
+    });
+  }
+  armButton($("clear-history"), "再点一次清空", () => send({ op: "clearHistory" }));
+  armButton($("clear-favorites"), "再点一次清空", () => send({ op: "clearFavorites" }));
+
+  $("history-btn").addEventListener("click", () => switchView("history"));
+  $("history-back").addEventListener("click", () => switchView("translate"));
+  $("favorites-back").addEventListener("click", () => switchView("translate"));
+  $("goto-favorites").addEventListener("click", () => switchView("favorites"));
+  $("goto-history").addEventListener("click", () => switchView("history"));
+
+  /* ---------- 插件消息 ---------- */
+  function onMessage(text) {
+    let payload;
+    try { payload = JSON.parse(text); } catch (err) { return; }
+    switch (payload.type) {
+      case "state":
+        applyState(payload);
+        break;
+      case "result":
+        setBusy(false);
+        displayEntry(payload.entry);
+        break;
+      case "show":
+        displayEntry(payload.entry);
+        break;
+      case "fill":
+        $("input").value = payload.text || "";
+        lastAuto = payload.text || "";
+        $("result-empty").classList.remove("hidden");
+        $("result").classList.add("hidden");
+        $("input").focus();
+        break;
+      case "clipboard":
+        $("input").value = payload.text || "";
+        if (pendingPaste) { pendingPaste = false; doTranslate(); }
+        break;
+      case "toast":
+        toast(payload.message || "", false);
+        break;
+      case "error":
+        setBusy(false);
+        pendingPaste = false;
+        toast(payload.message || "未知错误", true);
+        break;
+    }
+  }
+  if (bridge && bridge.onMessage) bridge.onMessage(onMessage);
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      if (bridge && bridge.dialog && typeof bridge.dialog.close === "function") bridge.dialog.close();
+    }
+  });
+
+  // 从设置页回来时重新拉一次状态（设置变更事件也会推送）。
+  window.addEventListener("focus", () => send({ op: "refresh" }));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) send({ op: "refresh" }); });
+
+  send({ op: "ready" });
+})();
+</script>
+</body>
+</html>
